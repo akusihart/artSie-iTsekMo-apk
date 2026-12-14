@@ -1,0 +1,6 @@
+{
+  "name": "i-Tsek Mo",
+  "description": "Offline DepEd class record, OMR bubble sheet printer & camera scanner, item analysis, and Excel exporter for Filipino teachers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

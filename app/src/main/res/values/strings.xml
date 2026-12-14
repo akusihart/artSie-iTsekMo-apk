@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">i-Tsek Mo</string>
+    <string name="nav_classes">Mga Klase</string>
+    <string name="nav_scanner">I-scan</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_add_class">Bagong Klase</string>
+    <string name="action_save">I-save</string>
+    <string name="action_cancel">Kanselahin</string>
+    <string name="camera_permission_title">Kailangan ang Camera</string>
+    <string name="camera_permission_rationale">Ginagamit ng Teacher App ang camera para i-scan ang mga bubble answer sheet nang offline.</string>
+    <string name="grant_camera_permission">Payagan ang Camera</string>
+</resources>
