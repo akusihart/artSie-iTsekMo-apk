@@ -6,6 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +56,31 @@ class MainActivity : ComponentActivity() {
 
                 NavHost(
                     navController = navController,
-                    startDestination = AppRoute.Splash
+                    startDestination = AppRoute.Splash,
+                    enterTransition = {
+                        slideInHorizontally(
+                            initialOffsetX = { (it * 0.14f).toInt() },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        ) + fadeIn(animationSpec = tween(180))
+                    },
+                    exitTransition = {
+                        slideOutHorizontally(
+                            targetOffsetX = { -(it * 0.08f).toInt() },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        ) + fadeOut(animationSpec = tween(160))
+                    },
+                    popEnterTransition = {
+                        slideInHorizontally(
+                            initialOffsetX = { -(it * 0.12f).toInt() },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        ) + fadeIn(animationSpec = tween(180))
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(
+                            targetOffsetX = { (it * 0.14f).toInt() },
+                            animationSpec = tween(220, easing = FastOutSlowInEasing)
+                        ) + fadeOut(animationSpec = tween(160))
+                    }
                 ) {
                     composable<AppRoute.Splash> {
                         SplashScreen(

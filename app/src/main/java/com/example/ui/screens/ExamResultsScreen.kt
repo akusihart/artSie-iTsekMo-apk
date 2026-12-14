@@ -113,6 +113,7 @@ fun ExamResultsScreen(
 
             when (selectedTab) {
                 0 -> {
+                    val dateFormatter = remember { SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault()) }
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -141,8 +142,11 @@ fun ExamResultsScreen(
                                 }
                             }
                         } else {
-                            items(scans, key = { it.id }) { scan ->
+                            items(scans, key = { it.id }, contentType = { "scan_result_card" }) { scan ->
                                 val statusColor = if (scan.passed) PassEmerald else FailCoral
+                                val dateStr = remember(scan.scannedAt) {
+                                    dateFormatter.format(Date(scan.scannedAt))
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = palette.card,
@@ -159,8 +163,6 @@ fun ExamResultsScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(scan.studentNameSnapshot, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                val dateStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault())
-                                                    .format(Date(scan.scannedAt))
                                                 Text(
                                                     "No. ${scan.studentNumberSnapshot} • $dateStr",
                                                     style = MaterialTheme.typography.bodySmall,
@@ -203,7 +205,7 @@ fun ExamResultsScreen(
                     ) {
                         if (summary != null) {
                             item { SummaryBannerCard(summary) }
-                            items(summary.itemAnalysis, key = { it.itemNumber }) { row ->
+                            items(summary.itemAnalysis, key = { it.itemNumber }, contentType = { "item_analysis_card" }) { row ->
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(
@@ -296,9 +298,11 @@ fun ExamResultsScreen(
     selectedScanDetail?.let { scan ->
         val ex = exam
         if (ex != null) {
-            val compMap = competencies.associateBy { it.id }
-            val rawAnswers = ExamScoringEngine.parseRawAnswers(scan.rawAnswersJson)
-            val calc = ExamScoringEngine.gradeStudentAnswers(ex, items, rawAnswers, compMap)
+            val calc = remember(scan, ex, items, competencies) {
+                val compMap = competencies.associateBy { it.id }
+                val rawAnswers = ExamScoringEngine.parseRawAnswers(scan.rawAnswersJson)
+                ExamScoringEngine.gradeStudentAnswers(ex, items, rawAnswers, compMap)
+            }
 
             AlertDialog(
                 onDismissRequest = { selectedScanDetail = null },

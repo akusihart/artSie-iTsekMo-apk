@@ -171,11 +171,14 @@ fun ClassRecordScreen(
                 }
 
                 if (selectedTab in 1..4) {
+                    val quarterActivities = remember(activities, selectedTab) {
+                        activities.filter { it.quarter == selectedTab }
+                    }
                     QuarterRecordContent(
                         schoolClass = cls,
                         quarter = selectedTab,
                         students = students,
-                        activities = activities.filter { it.quarter == selectedTab },
+                        activities = quarterActivities,
                         scores = scores,
                         onTapScore = { act, stu, cur ->
                             editingScoreTarget = Triple(act, stu, cur)
@@ -296,7 +299,7 @@ private fun QuarterRecordContent(
                 }
             }
         } else {
-            items(grades, key = { it.student.id }) { qg ->
+            items(grades, key = { it.student.id }, contentType = { "student_quarter_card" }) { qg ->
                 val gradeColor = if (qg.termGrade >= 75) PassEmerald else FailCoral
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -405,9 +408,14 @@ private fun FinalSummaryContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(finals, key = { it.student.id }) { fg ->
+        items(finals, key = { it.student.id }, contentType = { "student_final_card" }) { fg ->
             val fgNum = fg.finalGrade ?: 0
             val color = if (fgNum >= 75) PassEmerald else FailCoral
+            val qSummary = remember(fg) {
+                (1..4).joinToString("  ") { q ->
+                    "Q$q:${fg.quarterGrades[q]?.termGrade ?: "-"}"
+                }
+            }
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -415,9 +423,6 @@ private fun FinalSummaryContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(fg.student.fullName, style = MaterialTheme.typography.titleMedium)
-                        val qSummary = (1..4).joinToString("  ") { q ->
-                            "Q$q:${fg.quarterGrades[q]?.termGrade ?: "-"}"
-                        }
                         Text(qSummary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             if (fg.isProvisional) "${fg.descriptorFil} (Pansamantala)" else fg.descriptorFil,

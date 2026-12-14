@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -18,6 +19,7 @@ import java.security.MessageDigest
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "teacher_settings")
 
+@Immutable
 data class AppSettings(
     val language: String = "fil", // "fil" (Filipino-primary) or "en"
     val pinHash: String = "", // empty means no PIN lock

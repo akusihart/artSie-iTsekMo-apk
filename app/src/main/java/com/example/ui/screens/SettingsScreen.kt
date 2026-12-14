@@ -1046,13 +1046,13 @@ private fun ColorPickerDialog(
     )
     var hexText by remember(slot) { mutableStateOf(currentColor.toHexRgb()) }
 
-    val quickSwatches = remember {
+    val quickSwatchRows = remember {
         listOf(
             Color(0xFF090A0F), Color(0xFF131622), Color(0xFF0E131F), Color(0xFF1E131B), Color(0xFF071210), Color(0xFF211A15),
             Color(0xFFFAF8F3), Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF334155), Color(0xFF000000),
             Color(0xFF818CF8), Color(0xFF38BDF8), Color(0xFF22D3EE), Color(0xFF2DD4BF), Color(0xFF34D399), Color(0xFF145348),
             Color(0xFFFB7185), Color(0xFFEF4444), Color(0xFFFB923C), Color(0xFFFBBF24), Color(0xFFA78BFA), Color(0xFFF472B6)
-        )
+        ).chunked(6)
     }
 
     AlertDialog(
@@ -1092,13 +1092,15 @@ private fun ColorPickerDialog(
                 }
 
                 // Curated quick palette swatches (4 rows x 6)
+                val currentArgb = currentColor.toArgb()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    quickSwatches.chunked(6).forEach { rowColors ->
+                    quickSwatchRows.forEach { rowColors ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             rowColors.forEach { swatch ->
+                                val isSelected = swatch.toArgb() == currentArgb
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -1106,8 +1108,8 @@ private fun ColorPickerDialog(
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(swatch)
                                         .border(
-                                            width = if (swatch.toHexRgb() == currentColor.toHexRgb()) 2.dp else 1.dp,
-                                            color = if (swatch.toHexRgb() == currentColor.toHexRgb()) Color.White else outlineColor,
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) Color.White else outlineColor,
                                             shape = RoundedCornerShape(8.dp)
                                         )
                                         .clickable {

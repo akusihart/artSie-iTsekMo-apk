@@ -11,6 +11,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.MediaStore
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -18,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -141,6 +144,19 @@ fun OmrScannerScreen(
         }
     }
 
+    val vibrator = remember(context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun triggerScanFeedback() {
         if (settings.beepOnScan) {
             try {
@@ -150,13 +166,6 @@ fun OmrScannerScreen(
         }
         if (settings.vibrateOnScan) {
             try {
-                val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                    vm?.defaultVibrator
-                } else {
-                    @Suppress("DEPRECATION")
-                    context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                }
                 if (vibrator?.hasVibrator() == true) {
                     vibrator.vibrate(
                         VibrationEffect.createOneShot(90L, VibrationEffect.DEFAULT_AMPLITUDE)
@@ -334,42 +343,64 @@ fun OmrScannerScreen(
                     onDispose { cameraExecutor.shutdown() }
                 }
 
-                // Live CameraX Preview + Analysis
+                // Live CameraX Preview + throttled ImageAnalysis using up-to-date Compose state
                 var cameraControl by remember { mutableStateOf<androidx.camera.core.CameraControl?>(null) }
                 LaunchedEffect(torchEnabled, cameraControl) {
                     cameraControl?.enableTorch(torchEnabled)
                 }
 
+                val latestExam by rememberUpdatedState(exam)
+                val latestItems by rememberUpdatedState(examItems)
+                val latestPaused by rememberUpdatedState(pausedForReview)
+                val latestOnScanDetected by rememberUpdatedState<(OmrScanOutput, ExamEntity) -> Unit> { out, ex ->
+                    handleScanDetection(out, ex)
+                }
+
                 AndroidView(
                     factory = { ctx ->
-                        val previewView = PreviewView(ctx)
+                        val previewView = PreviewView(ctx).apply {
+                            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+                        }
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                         cameraProviderFuture.addListener({
                             val cameraProvider = cameraProviderFuture.get()
                             val preview = Preview.Builder().build().also {
                                 it.setSurfaceProvider(previewView.surfaceProvider)
                             }
+                            val resolutionSelector = ResolutionSelector.Builder()
+                                .setResolutionStrategy(
+                                    ResolutionStrategy(
+                                        Size(960, 720),
+                                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                                    )
+                                )
+                                .build()
                             val analysis = ImageAnalysis.Builder()
+                                .setResolutionSelector(resolutionSelector)
                                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                 .build()
 
+                            var lastAnalyzedMs = 0L
                             analysis.setAnalyzer(cameraExecutor) { imageProxy ->
                                 try {
-                                    if (!pausedForReview) {
-                                        val frame = OmrProcessor.imageProxyToGrayFrame(imageProxy)
-                                        val res = OmrProcessor.processFrame(frame, exam, examItems)
-                                        if (res != null) {
-                                            detectedQuad = res.detectedCornersNormalized
-                                            if (res.confidenceScore >= 0.70f) {
-                                                // Dispatch to main thread
-                                                previewView.post {
-                                                    if (!pausedForReview) {
-                                                        handleScanDetection(res, exam)
+                                    if (!latestPaused) {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastAnalyzedMs >= 85L) {
+                                            lastAnalyzedMs = now
+                                            val curExam = latestExam
+                                            val curItems = latestItems
+                                            val frame = OmrProcessor.imageProxyToGrayFrame(imageProxy)
+                                            val res = OmrProcessor.processFrame(frame, curExam, curItems)
+                                            previewView.post {
+                                                if (res != null) {
+                                                    detectedQuad = res.detectedCornersNormalized
+                                                    if (res.confidenceScore >= 0.70f && !latestPaused) {
+                                                        latestOnScanDetected(res, curExam)
                                                     }
+                                                } else if (detectedQuad.isNotEmpty()) {
+                                                    detectedQuad = emptyList()
                                                 }
                                             }
-                                        } else {
-                                            detectedQuad = emptyList()
                                         }
                                     }
                                 } finally {
@@ -395,28 +426,11 @@ fun OmrScannerScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Overlay alignment frame & detected polygon
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val marginX = size.width * 0.08f
-                    val marginY = size.height * 0.12f
-                    val guideColor = if (detectedQuad.size == 4) PassEmerald else Color.White.copy(alpha = 0.7f)
-                    drawRect(
-                        color = guideColor,
-                        topLeft = Offset(marginX, marginY),
-                        size = androidx.compose.ui.geometry.Size(size.width - marginX * 2, size.height - marginY * 2),
-                        style = Stroke(width = 4f)
-                    )
-                    if (detectedQuad.size == 4) {
-                        val path = Path().apply {
-                            moveTo(detectedQuad[0].x * size.width, detectedQuad[0].y * size.height)
-                            lineTo(detectedQuad[1].x * size.width, detectedQuad[1].y * size.height)
-                            lineTo(detectedQuad[3].x * size.width, detectedQuad[3].y * size.height)
-                            lineTo(detectedQuad[2].x * size.width, detectedQuad[2].y * size.height)
-                            close()
-                        }
-                        drawPath(path, color = PassEmerald, style = Stroke(width = 7f))
-                    }
-                }
+                // Isolated viewfinder Canvas so polygon updates don't recompose the whole screen
+                ScannerOverlayCanvas(
+                    detectedQuadProvider = { detectedQuad },
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 // Top status & flash bar
                 Row(
@@ -427,17 +441,7 @@ fun OmrScannerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.68f),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Text(
-                            text = if (detectedQuad.size == 4) "Nakita ang papel! Sinusuri..." else "Itutok sa 4 na sulok ng papel",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
-                    }
+                    ScannerStatusChip(hasQuadProvider = { detectedQuad.size == 4 })
                     IconButton(
                         onClick = { torchEnabled = !torchEnabled },
                         modifier = Modifier
@@ -453,7 +457,9 @@ fun OmrScannerScreen(
 
                 // Review Overlay Sheet when pausedForReview
                 if (pausedForReview && mergedPages.isNotEmpty()) {
-                    val combinedAnswers = mergedPages.values.flatten().sortedBy { it.itemNumber }
+                    val combinedAnswers = remember(mergedPages) {
+                        mergedPages.values.flatten().sortedBy { it.itemNumber }
+                    }
                     if (keyScanMode) {
                         KeyScanReviewCard(
                             answers = combinedAnswers,
@@ -471,7 +477,9 @@ fun OmrScannerScreen(
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
                     } else {
-                        val calc = ExamScoringEngine.gradeStudentAnswers(exam, examItems, combinedAnswers, competencies)
+                        val calc = remember(exam, examItems, combinedAnswers, competencies) {
+                            ExamScoringEngine.gradeStudentAnswers(exam, examItems, combinedAnswers, competencies)
+                        }
                         StudentScanReviewCard(
                             exam = exam,
                             students = students,
@@ -641,6 +649,15 @@ private fun StudentScanReviewCard(
 ) {
     var studentMenuOpen by remember { mutableStateOf(false) }
     val statusColor = if (calc.passed) PassEmerald else FailCoral
+    val ambiguousCount = remember(answers) {
+        answers.count { it.status == "AMBIGUOUS" || it.status == "MULTIPLE" }
+    }
+    val itemDetailMap = remember(calc) {
+        calc.itemDetails.associateBy { it.itemNumber }
+    }
+    val chunkedAnswers = remember(answers) {
+        answers.chunked(5)
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(max = 420.dp),
@@ -715,11 +732,10 @@ private fun StudentScanReviewCard(
                 }
             }
 
-            val ambiguous = answers.filter { it.status == "AMBIGUOUS" || it.status == "MULTIPLE" }
-            if (ambiguous.isNotEmpty()) {
+            if (ambiguousCount > 0) {
                 item {
                     Text(
-                        "May ${ambiguous.size} item na malabo o dobleng shade (tap para baguhin):",
+                        "May $ambiguousCount item na malabo o dobleng shade (tap para baguhin):",
                         style = MaterialTheme.typography.bodySmall,
                         color = WarnAmber
                     )
@@ -736,10 +752,10 @@ private fun StudentScanReviewCard(
                 }
             }
 
-            items(answers.chunked(5)) { row ->
+            items(chunkedAnswers, key = { row -> row.first().itemNumber }) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { ans ->
-                        val det = calc.itemDetails.firstOrNull { it.itemNumber == ans.itemNumber }
+                        val det = itemDetailMap[ans.itemNumber]
                         val bg = when {
                             ans.status == "AMBIGUOUS" || ans.status == "MULTIPLE" -> WarnAmber.copy(alpha = 0.2f)
                             det?.isCorrect == true -> PassEmerald.copy(alpha = 0.18f)
@@ -785,5 +801,55 @@ private fun StudentScanReviewCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScannerOverlayCanvas(
+    detectedQuadProvider: () -> List<Point2D>,
+    modifier: Modifier = Modifier
+) {
+    val guideStroke = remember { Stroke(width = 4f) }
+    val quadStroke = remember { Stroke(width = 7f) }
+    val quadPath = remember { Path() }
+
+    Canvas(modifier = modifier) {
+        val quad = detectedQuadProvider()
+        val marginX = size.width * 0.08f
+        val marginY = size.height * 0.12f
+        val guideColor = if (quad.size == 4) PassEmerald else Color.White.copy(alpha = 0.7f)
+        drawRect(
+            color = guideColor,
+            topLeft = Offset(marginX, marginY),
+            size = androidx.compose.ui.geometry.Size(size.width - marginX * 2, size.height - marginY * 2),
+            style = guideStroke
+        )
+        if (quad.size == 4) {
+            quadPath.reset()
+            quadPath.moveTo(quad[0].x * size.width, quad[0].y * size.height)
+            quadPath.lineTo(quad[1].x * size.width, quad[1].y * size.height)
+            quadPath.lineTo(quad[3].x * size.width, quad[3].y * size.height)
+            quadPath.lineTo(quad[2].x * size.width, quad[2].y * size.height)
+            quadPath.close()
+            drawPath(quadPath, color = PassEmerald, style = quadStroke)
+        }
+    }
+}
+
+@Composable
+private fun ScannerStatusChip(
+    hasQuadProvider: () -> Boolean
+) {
+    val detected = hasQuadProvider()
+    Surface(
+        color = Color.Black.copy(alpha = 0.68f),
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Text(
+            text = if (detected) "Nakita ang papel! Sinusuri..." else "Itutok sa 4 na sulok ng papel",
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
     }
 }

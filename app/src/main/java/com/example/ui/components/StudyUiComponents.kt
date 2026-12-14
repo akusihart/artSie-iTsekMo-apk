@@ -11,12 +11,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -26,28 +34,43 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAppPalette
 import com.example.ui.theme.WarnAmber
 import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val WhitespaceRegex = Regex("\\s+")
+private val ExtraMonogramTones = listOf(Color(0xFFFB7185), Color(0xFF38BDF8))
 
 /**
- * Subtle study-notebook dotted grid texture painted directly on Canvas with zero asset overhead.
+ * Subtle study-notebook dotted grid texture painted via a single GPU-repeated ImageShader tile.
  */
+@Composable
 fun Modifier.studyDotGrid(
     dotColor: Color,
     step: Dp = 18.dp
-): Modifier = drawBehind {
-    val stepPx = step.toPx().coerceAtLeast(8f)
-    val radiusPx = 1.1.dp.toPx()
-    var y = stepPx * 0.6f
-    while (y < size.height) {
-        var x = stepPx * 0.6f
-        while (x < size.width) {
-            drawCircle(
-                color = dotColor,
-                radius = radiusPx,
-                center = Offset(x, y)
+): Modifier {
+    val density = LocalDensity.current
+    val tileBrush = remember(dotColor, step, density) {
+        with(density) {
+            val stepPx = step.toPx().roundToInt().coerceAtLeast(12)
+            val radiusPx = 1.1.dp.toPx().coerceAtLeast(1f)
+            val tile = ImageBitmap(stepPx, stepPx)
+            val canvas = Canvas(tile)
+            val paint = Paint().apply {
+                color = dotColor
+                isAntiAlias = true
+            }
+            val center = stepPx * 0.5f
+            canvas.drawCircle(Offset(center, center), radiusPx, paint)
+            ShaderBrush(
+                ImageShader(
+                    image = tile,
+                    tileModeX = TileMode.Repeated,
+                    tileModeY = TileMode.Repeated
+                )
             )
-            x += stepPx
         }
-        y += stepPx
+    }
+    return drawBehind {
+        drawRect(brush = tileBrush)
     }
 }
 
@@ -58,20 +81,24 @@ fun StudySubjectMonogram(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAppPalette.current
-    val tones = listOf(
-        palette.accent,
-        palette.teal,
-        WarnAmber,
-        Color(0xFFFB7185),
-        Color(0xFF38BDF8)
-    )
-    val tint = tones[abs((seedId % tones.size).toInt())]
-    val words = subjectOrTitle.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-    val monogram = when {
-        words.size >= 2 -> "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
-        words.size == 1 && words[0].length >= 2 -> words[0].take(2).uppercase()
-        words.size == 1 -> words[0].take(1).uppercase()
-        else -> "KL"
+    val tint = remember(seedId, palette.accent, palette.teal) {
+        val tones = listOf(
+            palette.accent,
+            palette.teal,
+            WarnAmber,
+            ExtraMonogramTones[0],
+            ExtraMonogramTones[1]
+        )
+        tones[abs((seedId % tones.size).toInt())]
+    }
+    val monogram = remember(subjectOrTitle) {
+        val words = subjectOrTitle.trim().split(WhitespaceRegex).filter { it.isNotBlank() }
+        when {
+            words.size >= 2 -> "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
+            words.size == 1 && words[0].length >= 2 -> words[0].take(2).uppercase()
+            words.size == 1 -> words[0].take(1).uppercase()
+            else -> "KL"
+        }
     }
 
     Box(

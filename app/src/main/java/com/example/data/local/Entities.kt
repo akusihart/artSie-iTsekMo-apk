@@ -1,11 +1,13 @@
 package com.example.data.local
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 @Entity(tableName = "classes")
 data class SchoolClassEntity(
@@ -23,6 +25,7 @@ data class SchoolClassEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "students",
@@ -49,6 +52,7 @@ data class StudentEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "competencies",
@@ -70,6 +74,7 @@ data class CompetencyEntity(
     val quarter: Int = 1
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "exams",
@@ -96,6 +101,7 @@ data class ExamEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "exam_items",
@@ -128,6 +134,7 @@ data class ExamItemEntity(
     val competencyId: Long? = null
 )
 
+@Immutable
 @Serializable
 data class ScannedItemAnswer(
     val itemNumber: Int,
@@ -136,6 +143,7 @@ data class ScannedItemAnswer(
     val confidence: Float = 1f
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "scan_results",
@@ -175,6 +183,7 @@ data class ScanResultEntity(
     val notes: String = ""
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "grade_activities",
@@ -208,6 +217,7 @@ data class GradeActivityEntity(
     val linkedExamId: Long? = null
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "activity_scores",
@@ -240,6 +250,7 @@ data class ActivityScoreEntity(
 /**
  * Projection for Class List home cards with live student & exam counts.
  */
+@Immutable
 data class ClassWithCounts(
     val id: Long,
     val name: String,

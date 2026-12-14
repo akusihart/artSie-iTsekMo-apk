@@ -159,6 +159,15 @@ fun ExamBuilderScreen(
                 CircularProgressIndicator()
             }
         } else {
+            val onUpdateItem = remember {
+                { idx: Int, updated: ExamItemEntity ->
+                    itemsState = itemsState.toMutableList().also { it[idx] = updated }
+                }
+            }
+            val onEditPointsAt = remember {
+                { idx: Int -> editingPointsItemIndex = idx }
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(innerPadding),
                 contentPadding = PaddingValues(16.dp),
@@ -303,21 +312,25 @@ fun ExamBuilderScreen(
                 }
 
                 item {
+                    val totalHps = remember(itemsState) { itemsState.sumOf { it.points } }
                     Text(
-                        "Answer Key (${itemsState.size} items • HPS: ${itemsState.sumOf { it.points }})",
+                        "Answer Key (${itemsState.size} items • HPS: $totalHps)",
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
 
-                itemsIndexed(itemsState, key = { _, it -> it.itemNumber }) { index, item ->
+                itemsIndexed(
+                    items = itemsState,
+                    key = { _, it -> it.itemNumber },
+                    contentType = { _, _ -> "answer_key_row" }
+                ) { index, item ->
                     AnswerKeyRowCard(
+                        index = index,
                         item = item,
                         optionType = optionType,
                         competencies = competencies,
-                        onUpdate = { updated ->
-                            itemsState = itemsState.toMutableList().also { it[index] = updated }
-                        },
-                        onEditPoints = { editingPointsItemIndex = index }
+                        onUpdateAt = onUpdateItem,
+                        onEditPointsAt = onEditPointsAt
                     )
                 }
 
@@ -372,23 +385,30 @@ fun ExamBuilderScreen(
 
 @Composable
 private fun AnswerKeyRowCard(
+    index: Int,
     item: ExamItemEntity,
     optionType: String,
     competencies: List<CompetencyEntity>,
-    onUpdate: (ExamItemEntity) -> Unit,
-    onEditPoints: () -> Unit
+    onUpdateAt: (Int, ExamItemEntity) -> Unit,
+    onEditPointsAt: (Int) -> Unit
 ) {
     val isTf = item.questionType == "TF"
-    val options = when {
-        isTf -> listOf("A", "B")
-        optionType == "MC_5" -> listOf("A", "B", "C", "D", "E")
-        else -> listOf("A", "B", "C", "D")
+    val options = remember(isTf, optionType) {
+        when {
+            isTf -> listOf("A", "B")
+            optionType == "MC_5" -> listOf("A", "B", "C", "D", "E")
+            else -> listOf("A", "B", "C", "D")
+        }
     }
-    val selectedSet = item.correctAnswers.split(",").map { it.trim().uppercase() }.toSet()
+    val selectedSet = remember(item.correctAnswers) {
+        item.correctAnswers.split(",").map { it.trim().uppercase() }.toSet()
+    }
     val isBonus = "*" in selectedSet
 
     var compMenuOpen by remember { mutableStateOf(false) }
-    val selectedComp = competencies.firstOrNull { it.id == item.competencyId }
+    val selectedComp = remember(competencies, item.competencyId) {
+        competencies.firstOrNull { it.id == item.competencyId }
+    }
 
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -427,7 +447,7 @@ private fun AnswerKeyRowCard(
                                         else if (selectedSet.size == 1 && !active) setOf(opt)
                                         else selectedSet + opt
                                     }
-                                    onUpdate(item.copy(correctAnswers = nextSet.sorted().joinToString(",")))
+                                    onUpdateAt(index, item.copy(correctAnswers = nextSet.sorted().joinToString(",")))
                                 }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -449,7 +469,7 @@ private fun AnswerKeyRowCard(
                             .clip(CircleShape)
                             .clickable {
                                 val next = if (isBonus) "A" else "*"
-                                onUpdate(item.copy(correctAnswers = next))
+                                onUpdateAt(index, item.copy(correctAnswers = next))
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -463,7 +483,7 @@ private fun AnswerKeyRowCard(
                 }
 
                 // Points pill
-                TextButton(onClick = onEditPoints, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                TextButton(onClick = { onEditPointsAt(index) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                     Text("${item.points}pt", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -481,7 +501,7 @@ private fun AnswerKeyRowCard(
                             onClick = {
                                 val nextType = if (isTf) "MC" else "TF"
                                 val fixedKey = if (nextType == "TF" && item.correctAnswers !in listOf("A", "B", "*")) "A" else item.correctAnswers
-                                onUpdate(item.copy(questionType = nextType, correctAnswers = fixedKey))
+                                onUpdateAt(index, item.copy(questionType = nextType, correctAnswers = fixedKey))
                             },
                             label = { Text(if (isTf) "Tama/Mali" else "Multiple Choice", style = MaterialTheme.typography.labelSmall) }
                         )
@@ -496,7 +516,7 @@ private fun AnswerKeyRowCard(
                                 DropdownMenuItem(
                                     text = { Text("Walang Competency") },
                                     onClick = {
-                                        onUpdate(item.copy(competencyId = null))
+                                        onUpdateAt(index, item.copy(competencyId = null))
                                         compMenuOpen = false
                                     }
                                 )
@@ -504,7 +524,7 @@ private fun AnswerKeyRowCard(
                                     DropdownMenuItem(
                                         text = { Text("${c.code}: ${c.description.take(40)}") },
                                         onClick = {
-                                            onUpdate(item.copy(competencyId = c.id))
+                                            onUpdateAt(index, item.copy(competencyId = c.id))
                                             compMenuOpen = false
                                         }
                                     )

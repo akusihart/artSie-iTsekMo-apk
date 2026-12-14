@@ -301,7 +301,7 @@ private fun StudentsTab(
                 }
             }
         } else {
-            items(students, key = { it.id }) { st ->
+            items(students, key = { it.id }, contentType = { "student_card" }) { st ->
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -368,7 +368,7 @@ private fun ExamsTab(
                 }
             }
         } else {
-            items(exams, key = { it.id }) { exam ->
+            items(exams, key = { it.id }, contentType = { "exam_card" }) { exam ->
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -450,7 +450,7 @@ private fun CompetenciesTab(
                 }
             }
         } else {
-            items(competencies, key = { it.id }) { comp ->
+            items(competencies, key = { it.id }, contentType = { "competency_card" }) { comp ->
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(14.dp),

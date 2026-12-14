@@ -397,7 +397,11 @@ fun HomeClassesScreen(
                         )
                     }
 
-                    items(classes, key = { it.id }) { item ->
+                    items(
+                        items = classes,
+                        key = { it.id },
+                        contentType = { "class_card" }
+                    ) { item ->
                         var menuExpanded by remember { mutableStateOf(false) }
 
                         Surface(
@@ -669,9 +673,11 @@ fun HomeClassesScreen(
                     )
                 }
             }
-            val localizedBounds = remember(targetBounds.toMap(), overlayOrigin) {
-                targetBounds.mapValues { (_, r) ->
-                    r.translate(-overlayOrigin.x, -overlayOrigin.y)
+            val localizedBounds by remember(overlayOrigin) {
+                derivedStateOf {
+                    targetBounds.mapValues { (_, r) ->
+                        r.translate(-overlayOrigin.x, -overlayOrigin.y)
+                    }
                 }
             }
             SpotlightTutorialOverlay(
