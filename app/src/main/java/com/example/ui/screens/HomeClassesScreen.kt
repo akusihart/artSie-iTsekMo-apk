@@ -20,8 +20,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -36,10 +41,12 @@ import com.example.domain.grading.DepEdPreset
 import com.example.export.ExcelXlsxExporter
 import com.example.export.PrintAndShareHelper
 import com.example.ui.components.AppIcons
+import com.example.ui.components.SpotlightTutorialOverlay
 import com.example.ui.components.StudyKpiTile
 import com.example.ui.components.StudySectionHeader
 import com.example.ui.components.StudySubjectMonogram
 import com.example.ui.components.StudyWeightSplitBar
+import com.example.ui.components.TutorialCoachStep
 import com.example.ui.components.studyDotGrid
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAppPalette
@@ -66,11 +73,21 @@ fun HomeClassesScreen(
     var showClassDialog by remember { mutableStateOf(false) }
     var showSettingsModal by remember { mutableStateOf(false) }
     var showExitConfirmDialog by remember { mutableStateOf(false) }
+    var showTutorial by remember { mutableStateOf(false) }
     var editingClass by remember { mutableStateOf<SchoolClassEntity?>(null) }
     var deleteConfirmTarget by remember { mutableStateOf<ClassWithCounts?>(null) }
 
+    val targetBounds = remember { mutableStateMapOf<String, Rect>() }
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(settings.isLoaded, settings.hasSeenTutorial) {
+        if (settings.isLoaded && !settings.hasSeenTutorial) {
+            showTutorial = true
+        }
+    }
+
     BackHandler(
-        enabled = !showSettingsModal && !showClassDialog && deleteConfirmTarget == null && !showExitConfirmDialog
+        enabled = !showTutorial && !showSettingsModal && !showClassDialog && deleteConfirmTarget == null && !showExitConfirmDialog
     ) {
         showExitConfirmDialog = true
     }
@@ -79,6 +96,11 @@ fun HomeClassesScreen(
     val totalStudents = remember(classes) { classes.sumOf { it.studentCount } }
     val totalExams = remember(classes) { classes.sumOf { it.examCount } }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
+    ) {
     Scaffold(
         containerColor = palette.bg,
         topBar = {
@@ -126,7 +148,9 @@ fun HomeClassesScreen(
                         shape = CircleShape,
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.outline),
-                        modifier = Modifier.padding(end = 6.dp)
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .onGloballyPositioned { targetBounds["scan"] = it.boundsInRoot() }
                     ) {
                         IconButton(
                             onClick = onOpenScanner,
@@ -143,7 +167,9 @@ fun HomeClassesScreen(
                         shape = CircleShape,
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.outline),
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .onGloballyPositioned { targetBounds["settings"] = it.boundsInRoot() }
                     ) {
                         IconButton(
                             onClick = { showSettingsModal = true },
@@ -170,7 +196,9 @@ fun HomeClassesScreen(
                 shape = CircleShape,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Bagong Klase", fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.testTag("add_class_fab")
+                modifier = Modifier
+                    .onGloballyPositioned { targetBounds["fab"] = it.boundsInRoot() }
+                    .testTag("add_class_fab")
             )
         }
     ) { innerPadding ->
@@ -243,6 +271,7 @@ fun HomeClassesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
+                                    .onGloballyPositioned { targetBounds["add_class"] = it.boundsInRoot() }
                                     .testTag("empty_add_class_button")
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null)
@@ -257,6 +286,7 @@ fun HomeClassesScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
+                                    .onGloballyPositioned { targetBounds["demo_class"] = it.boundsInRoot() }
                                     .testTag("seed_sample_class_button")
                             ) {
                                 Icon(AppIcons.School, contentDescription = null)
@@ -278,7 +308,9 @@ fun HomeClassesScreen(
                             shape = RoundedCornerShape(24.dp),
                             color = palette.card,
                             border = BorderStroke(1.dp, palette.outline),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { targetBounds["workspace_hero"] = it.boundsInRoot() }
                         ) {
                             Column(
                                 modifier = Modifier
@@ -557,7 +589,12 @@ fun HomeClassesScreen(
                                     FilledTonalButton(
                                         onClick = { onOpenClassRecord(item.id) },
                                         shape = CircleShape,
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                        modifier = if (classes.firstOrNull()?.id == item.id) {
+                                            Modifier.onGloballyPositioned { targetBounds["first_record"] = it.boundsInRoot() }
+                                        } else {
+                                            Modifier
+                                        }
                                     ) {
                                         Icon(AppIcons.TableChart, null, Modifier.size(15.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -569,6 +606,84 @@ fun HomeClassesScreen(
                     }
                 }
             }
+        }
+    }
+
+        if (showTutorial) {
+            val tutorialSteps = remember(classes.isEmpty()) {
+                if (classes.isEmpty()) {
+                    listOf(
+                        TutorialCoachStep(
+                            targetKey = "scan",
+                            title = "OMR Camera Scanner",
+                            description = "I-tap ito para mag-scan ng printed OMR bubble sheet gamit ang camera—may auto-beep at vibration kapag na-check."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "settings",
+                            title = "Settings, Theme & Backup",
+                            description = "Ilagay ang pangalan ng guro/paaralan, mag-Backup/Restore, mag-customize ng Theme colors, magtakda ng PIN, at mag-adjust ng tunog."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "add_class",
+                            title = "Gumawa ng Klase",
+                            description = "Dito gumagawa ng klase at subject na may DepEd WW/PT/QA weights. Sa loob nito makikita ang Answer Key, OMR Print, at Scores."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "demo_class",
+                            title = "Halimbawang Klase (Demo)",
+                            description = "Pindutin kung gusto mong mag-testing agad gamit ang sample class na may estudyante, exam, at class record."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "fab",
+                            title = "Mabilisang Bagong Klase",
+                            description = "Shortcut para magdagdag ng klase kahit kailan. I-tap lang ang klase kapag handa nang gumawa ng exam at mag-scan!"
+                        )
+                    )
+                } else {
+                    listOf(
+                        TutorialCoachStep(
+                            targetKey = "scan",
+                            title = "OMR Camera Scanner",
+                            description = "I-tap para direktang mag-scan ng printed OMR bubble sheet gamit ang camera—awtomatiko ang checking at scoring."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "settings",
+                            title = "Settings, Theme & Backup",
+                            description = "Ilagay ang detalye ng guro/paaralan, mag-Backup/Restore, i-customize ang kulay ng app, o maglagay ng PIN lock."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "workspace_hero",
+                            title = "Study Workspace Summary",
+                            description = "Makikita rito ang kabuuang bilang ng iyong klase, estudyante, at mga pagsusulit."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "first_record",
+                            title = "DepEd Class Record & Exam",
+                            description = "I-tap ang Record para sa automatic DepEd transmutation & Excel (.xlsx) export, o i-tap ang card para sa Exam Builder at OMR Print."
+                        ),
+                        TutorialCoachStep(
+                            targetKey = "fab",
+                            title = "Magdagdag ng Klase",
+                            description = "Gamitin ang button na ito para gumawa ng panibagong klase o asignatura kahit kailan."
+                        )
+                    )
+                }
+            }
+            val localizedBounds = remember(targetBounds.toMap(), overlayOrigin) {
+                targetBounds.mapValues { (_, r) ->
+                    r.translate(-overlayOrigin.x, -overlayOrigin.y)
+                }
+            }
+            SpotlightTutorialOverlay(
+                steps = tutorialSteps,
+                targetBounds = localizedBounds,
+                onFinish = {
+                    showTutorial = false
+                    scope.launch {
+                        viewModel.settingsStore.setHasSeenTutorial(true)
+                    }
+                }
+            )
         }
     }
 

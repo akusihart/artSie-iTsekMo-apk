@@ -95,6 +95,7 @@ fun SettingsModalSheet(
             }
             SettingsContent(
                 viewModel = viewModel,
+                onCloseAfterTutorialReset = onDismiss,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -131,7 +132,8 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     viewModel: AppViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCloseAfterTutorialReset: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -587,13 +589,29 @@ fun SettingsContent(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = palette.card)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("i-Tsek Mo v1.0.0", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Ganap na libre, walang limitasyon, at 100% offline para sa mga gurong Pilipino.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
+                    OutlinedButton(
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, palette.outline),
+                        onClick = {
+                            scope.launch {
+                                viewModel.settingsStore.setHasSeenTutorial(false)
+                                onCloseAfterTutorialReset?.invoke()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .testTag("settings_replay_tutorial_button")
+                    ) {
+                        Text("Tingnan Muli ang Gabay (Tutorial)", color = palette.text)
+                    }
                 }
             }
         }

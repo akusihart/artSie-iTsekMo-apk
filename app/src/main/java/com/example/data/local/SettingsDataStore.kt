@@ -35,7 +35,9 @@ data class AppSettings(
     val customCardHex: String = "",
     val customTextHex: String = "",
     val customAccentHex: String = "",
-    val customTealHex: String = ""
+    val customTealHex: String = "",
+    val hasSeenTutorial: Boolean = false,
+    val isLoaded: Boolean = false
 ) {
     val hasPinLock: Boolean get() = pinHash.isNotBlank()
 
@@ -73,6 +75,7 @@ class SettingsDataStore(private val context: Context) {
         val CUSTOM_TEXT = stringPreferencesKey("custom_text_hex")
         val CUSTOM_ACCENT = stringPreferencesKey("custom_accent_hex")
         val CUSTOM_TEAL = stringPreferencesKey("custom_teal_hex")
+        val HAS_SEEN_TUTORIAL = booleanPreferencesKey("has_seen_tutorial")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -93,7 +96,9 @@ class SettingsDataStore(private val context: Context) {
             customCardHex = prefs[Keys.CUSTOM_CARD] ?: "",
             customTextHex = prefs[Keys.CUSTOM_TEXT] ?: "",
             customAccentHex = prefs[Keys.CUSTOM_ACCENT] ?: "",
-            customTealHex = prefs[Keys.CUSTOM_TEAL] ?: ""
+            customTealHex = prefs[Keys.CUSTOM_TEAL] ?: "",
+            hasSeenTutorial = prefs[Keys.HAS_SEEN_TUTORIAL] ?: false,
+            isLoaded = true
         )
     }
 
@@ -125,6 +130,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setVibrateOnScan(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.VIBRATE_ON_SCAN] = enabled }
+    }
+
+    suspend fun setHasSeenTutorial(seen: Boolean) {
+        context.settingsDataStore.edit { it[Keys.HAS_SEEN_TUTORIAL] = seen }
     }
 
     suspend fun setTeacherAndSchoolProfile(
