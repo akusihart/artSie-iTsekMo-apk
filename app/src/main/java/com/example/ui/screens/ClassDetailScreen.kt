@@ -3,9 +3,13 @@ package com.example.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -22,6 +26,11 @@ import com.example.data.local.ExamEntity
 import com.example.data.local.StudentEntity
 import com.example.export.CsvAndBackupManager
 import com.example.ui.components.AppIcons
+import com.example.ui.components.StudySegmentedTabRow
+import com.example.ui.components.StudySubjectMonogram
+import com.example.ui.components.StudyWeightSplitBar
+import com.example.ui.components.studyDotGrid
+import com.example.ui.theme.LocalAppPalette
 import com.example.ui.viewmodel.AppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,16 +82,23 @@ fun ClassDetailScreen(
         }
     }
 
+    val palette = LocalAppPalette.current
+
     Scaffold(
+        containerColor = palette.bg,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = palette.bg.copy(alpha = 0.94f),
+                    titleContentColor = palette.text
+                ),
                 title = {
                     Column {
-                        Text(schoolClass?.name ?: "Klase", style = MaterialTheme.typography.titleLarge)
+                        Text(schoolClass?.name ?: "Klase", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
                             schoolClass?.let { "${it.subject} • S.Y. ${it.schoolYear}" } ?: "",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textMuted
                         )
                     }
                 },
@@ -94,11 +110,12 @@ fun ClassDetailScreen(
                 actions = {
                     FilledTonalButton(
                         onClick = onOpenClassRecord,
+                        shape = CircleShape,
                         modifier = Modifier.padding(end = 8.dp).testTag("open_class_record_button")
                     ) {
                         Icon(AppIcons.TableChart, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Class Record")
+                        Text("Class Record", fontWeight = FontWeight.SemiBold)
                     }
                 }
             )
@@ -107,43 +124,87 @@ fun ClassDetailScreen(
             when (selectedTab) {
                 0 -> ExtendedFloatingActionButton(
                     onClick = { editingStudent = null; showStudentDialog = true },
+                    containerColor = palette.accent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = CircleShape,
                     icon = { Icon(AppIcons.PersonAdd, null) },
-                    text = { Text("Mag-aaral") },
+                    text = { Text("Mag-aaral", fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.testTag("add_student_fab")
                 )
                 1 -> ExtendedFloatingActionButton(
                     onClick = onCreateExam,
+                    containerColor = palette.accent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = CircleShape,
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Bagong Exam") },
+                    text = { Text("Bagong Exam", fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.testTag("add_exam_fab")
                 )
                 else -> ExtendedFloatingActionButton(
                     onClick = { editingComp = null; showCompetencyDialog = true },
+                    containerColor = palette.accent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = CircleShape,
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Competency") },
+                    text = { Text("Competency", fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier.testTag("add_competency_fab")
                 )
             }
         }
     ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Mag-aaral (${students.size})") }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Pagsusulit (${exams.size})") }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text("Competencies") }
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.bg)
+                .studyDotGrid(palette.textMuted.copy(alpha = if (palette.isDark) 0.10f else 0.09f))
+                .padding(innerPadding)
+        ) {
+            schoolClass?.let { cls ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StudySubjectMonogram(
+                            subjectOrTitle = cls.subject.ifBlank { cls.name },
+                            seedId = cls.id
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "${cls.gradeLevel} - ${cls.section}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.text
+                            )
+                            StudyWeightSplitBar(
+                                wwWeight = cls.wwWeight,
+                                ptWeight = cls.ptWeight,
+                                qaWeight = cls.qaWeight
+                            )
+                        }
+                    }
+                }
             }
+
+            StudySegmentedTabRow(
+                tabs = listOf(
+                    "Mag-aaral (${students.size})",
+                    "Exam (${exams.size})",
+                    "MELCs (${competencies.size})"
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
 
             when (selectedTab) {
                 0 -> StudentsTab(

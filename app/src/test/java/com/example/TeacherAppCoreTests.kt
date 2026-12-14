@@ -231,4 +231,12 @@ class TeacherAppCoreTests {
         assertNull(payload.themePreset)
         assertNull(payload.customAccentHex)
     }
+
+    @Test
+    fun appLinks_matchConfiguredGithubReleaseUrls() {
+        assertEquals(
+            "https://github.com/akusihart/artSie-iTsekMo-apk/releases/latest",
+            com.example.export.PrintAndShareHelper.APP_LATEST_RELEASE_URL
+        )
+    }
 }

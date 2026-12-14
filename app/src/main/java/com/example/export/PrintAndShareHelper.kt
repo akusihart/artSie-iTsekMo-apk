@@ -107,6 +107,9 @@ object PrintAndShareHelper {
         }
     }
 
+    const val APP_LATEST_RELEASE_URL =
+        "https://github.com/akusihart/artSie-iTsekMo-apk/releases/latest"
+
     fun shareAppText(context: Context) {
         val shareBody = buildString {
             appendLine("Subukan ang i-Tsek Mo — 100% offline OMR answer sheet scanner at DepEd Class Record app para sa mga gurong Pilipino!")
@@ -126,19 +129,9 @@ object PrintAndShareHelper {
     }
 
     fun openStoreForUpdate(context: Context): Boolean {
-        val pkg = context.packageName
-        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(marketIntent)
-            return true
-        } catch (_: Exception) {
-            // Fall back to browser link
-        }
         val webIntent = Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("https://play.google.com/store/apps/details?id=$pkg")
+            Uri.parse(APP_LATEST_RELEASE_URL)
         ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

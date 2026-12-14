@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.dp
 val LocalAppPalette = staticCompositionLocalOf { ThemePreset.DEEP_SPACE.palette }
 
 val TeacherShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp)
 )
 
 private fun AppPalette.toColorScheme(): ColorScheme {

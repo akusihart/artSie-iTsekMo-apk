@@ -872,7 +872,7 @@ fun SettingsContent(
                         color = palette.textMuted
                     )
                     Text(
-                        text = "100% offline ang app na ito kaya hindi ito kumokonekta sa internet mag-isa. Puwede mong tingnan sa Play Store o browser kung may bagong bersyon. Mag-backup muna bago mag-update.",
+                        text = "100% offline ang app na ito kaya hindi ito kumokonekta sa internet mag-isa. Puwede mong tingnan sa GitHub Releases kung may bagong bersyon. Mag-backup muna bago mag-update.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
@@ -884,12 +884,12 @@ fun SettingsContent(
                     if (!PrintAndShareHelper.openStoreForUpdate(context)) {
                         Toast.makeText(
                             context,
-                            "Walang nakitang Play Store o browser sa device.",
+                            "Walang nakitang browser sa device.",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                 }) {
-                    Text("Buksan sa Store")
+                    Text("Tingnan ang Update")
                 }
             },
             dismissButton = {

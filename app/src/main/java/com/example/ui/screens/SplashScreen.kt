@@ -2,9 +2,11 @@ package com.example.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,8 +25,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.AppSettings
+import com.example.ui.components.studyDotGrid
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalAppPalette
 import kotlinx.coroutines.delay
 
@@ -58,6 +63,7 @@ fun SplashScreen(
                     colors = listOf(palette.bg, palette.card)
                 )
             )
+            .studyDotGrid(palette.textMuted.copy(alpha = if (palette.isDark) 0.14f else 0.12f))
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
@@ -87,9 +93,24 @@ fun SplashScreen(
                 style = MaterialTheme.typography.displaySmall,
                 color = palette.text
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = palette.accentContainer,
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f))
+            ) {
+                Text(
+                    text = "STUDY & OMR WORKSPACE • OFFLINE",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.9.sp,
+                    color = palette.accent,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Katulong ng Gurong Pilipino • 100% Offline",
+                text = "Katulong ng Gurong Pilipino",
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.textMuted,
                 textAlign = TextAlign.Center

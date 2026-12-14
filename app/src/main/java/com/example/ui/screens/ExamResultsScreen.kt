@@ -1,9 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -11,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,7 +23,10 @@ import com.example.data.local.*
 import com.example.domain.grading.ExamScoringEngine
 import com.example.export.PrintAndShareHelper
 import com.example.ui.components.AppIcons
+import com.example.ui.components.StudySegmentedTabRow
+import com.example.ui.components.studyDotGrid
 import com.example.ui.theme.FailCoral
+import com.example.ui.theme.LocalAppPalette
 import com.example.ui.theme.PassEmerald
 import com.example.ui.theme.WarnAmber
 import com.example.ui.viewmodel.AppViewModel
@@ -53,16 +61,23 @@ fun ExamResultsScreen(
         exam?.let { ExamScoringEngine.computeExamSummary(it, items, scans, competencies) }
     }
 
+    val palette = LocalAppPalette.current
+
     Scaffold(
+        containerColor = palette.bg,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = palette.bg.copy(alpha = 0.94f),
+                    titleContentColor = palette.text
+                ),
                 title = {
                     Column {
-                        Text(exam?.title ?: "Resulta ng Pagsusulit")
+                        Text(exam?.title ?: "Resulta ng Pagsusulit", fontWeight = FontWeight.Bold)
                         Text(
                             "${scans.size} Na-scan • Passing ${exam?.passingPercent?.toInt() ?: 75}%",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.textMuted
                         )
                     }
                 },
@@ -79,12 +94,22 @@ fun ExamResultsScreen(
             )
         }
     ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Na-scan (${scans.size})") })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Item Analysis") })
-                Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Competencies") })
-            }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.bg)
+                .studyDotGrid(palette.textMuted.copy(alpha = if (palette.isDark) 0.10f else 0.09f))
+                .padding(innerPadding)
+        ) {
+            StudySegmentedTabRow(
+                tabs = listOf(
+                    "Na-scan (${scans.size})",
+                    "Item Analysis",
+                    "Competencies"
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
 
             when (selectedTab) {
                 0 -> {
@@ -99,10 +124,15 @@ fun ExamResultsScreen(
                         }
                         if (scans.isEmpty()) {
                             item {
-                                Card(Modifier.fillMaxWidth()) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = palette.card,
+                                    border = BorderStroke(1.dp, palette.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Wala pang na-scan na papel", style = MaterialTheme.typography.titleMedium)
-                                        Button(onClick = onOpenScanner) {
+                                        Button(onClick = onOpenScanner, shape = CircleShape) {
                                             Icon(AppIcons.QrCodeScanner, null)
                                             Spacer(Modifier.width(8.dp))
                                             Text("Simulan ang Pag-scan")
@@ -113,38 +143,53 @@ fun ExamResultsScreen(
                         } else {
                             items(scans, key = { it.id }) { scan ->
                                 val statusColor = if (scan.passed) PassEmerald else FailCoral
-                                ElevatedCard(
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = palette.card,
+                                    border = BorderStroke(1.dp, palette.outline),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
                                         .clickable { selectedScanDetail = scan }
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(scan.studentNameSnapshot, style = MaterialTheme.typography.titleMedium)
-                                            val dateStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault())
-                                                .format(Date(scan.scannedAt))
-                                            Text(
-                                                "No. ${scan.studentNumberSnapshot} • $dateStr",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(scan.studentNameSnapshot, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                                val dateStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault())
+                                                    .format(Date(scan.scannedAt))
+                                                Text(
+                                                    "No. ${scan.studentNumberSnapshot} • $dateStr",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = palette.textMuted
+                                                )
+                                            }
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(
+                                                    "${scan.totalScore} / ${scan.highestPossibleScore}",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = statusColor
+                                                )
+                                                Text(
+                                                    "${String.format(Locale.US, "%.1f", scan.percentage)}% • ${if (scan.passed) "PASADO" else "HINDI"}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = statusColor
+                                                )
+                                            }
                                         }
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                "${scan.totalScore} / ${scan.highestPossibleScore}",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = statusColor
-                                            )
-                                            Text(
-                                                "${String.format(Locale.US, "%.1f", scan.percentage)}% • ${if (scan.passed) "PASADO" else "HINDI"}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = statusColor
-                                            )
-                                        }
+                                        LinearProgressIndicator(
+                                            progress = { (scan.percentage / 100.0).toFloat().coerceIn(0f, 1f) },
+                                            color = statusColor,
+                                            trackColor = palette.outline.copy(alpha = 0.35f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(5.dp)
+                                                .clip(CircleShape)
+                                        )
                                     }
                                 }
                             }
